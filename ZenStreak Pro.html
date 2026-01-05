@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZenStreak Pro</title>
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1b4332">
+    <link rel="manifest" href="data:application/manifest+json,{'name':'ZenStreak Pro','short_name':'ZenStreak','start_url':'index.html','display':'standalone','background_color':'#081c15'}">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --primary: #1b4332;
+            --accent: #2d6a4f;
+            --gold: #d4a373;
+            --text-dark: #081c15;
+            --text-muted: #52796f;
+            --danger: #bc4749;
+            --radius: 24px;
+            --shadow: 0 10px 40px rgba(0,0,0,0.04);
+        }
+
+        .dark-mode {
+            --bg: #070908;
+            --surface: #111613;
+            --primary: #4ade80;
+            --accent: #22c55e;
+            --gold: #fbbf24;
+            --text-dark: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--text-dark); overflow: hidden; transition: background 0.3s; }
+
+        #app { height: 100vh; display: flex; flex-direction: column; max-width: 500px; margin: 0 auto; background: var(--surface); position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.1); }
+        .view { flex: 1; overflow-y: auto; padding: 25px; padding-bottom: 100px; display: none; }
+        .view.active { display: block; animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Confetti Styling */
+        .confetti { position: absolute; width: 10px; height: 10px; z-index: 5000; pointer-events: none; border-radius: 2px; }
+        @keyframes pulse-rank {
+            0% { transform: scale(1); filter: drop-shadow(0 0 0px var(--gold)); }
+            50% { transform: scale(1.3); filter: drop-shadow(0 0 15px var(--gold)); }
+            100% { transform: scale(1); filter: drop-shadow(0 0 0px var(--gold)); }
+        }
+        .celebrate-emoji { animation: pulse-rank 1s ease 3; }
+
+        #start-screen { 
+            position: absolute; inset: 0; background: linear-gradient(135deg, #1b4332, #081c15); 
+            z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            color: white; padding: 30px; text-align: center;
+        }
+        .hero-logo { font-size: 3.5rem; font-weight: 800; letter-spacing: -2px; margin-bottom: 5px; }
+        .hero-quote { font-style: italic; opacity: 0.8; font-size: 0.95rem; margin-bottom: 40px; min-height: 50px; line-height: 1.4; }
+
+        .modal-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);
+            display: none; align-items: center; justify-content: center; z-index: 3000; padding: 20px;
+        }
+        .modal { 
+            background: var(--surface); color: var(--text-dark); padding: 30px; 
+            border-radius: var(--radius); width: 100%; max-width: 400px; text-align: center;
+            transform: scale(0.9); transition: 0.3s; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .modal.active { transform: scale(1); }
+
+        .timer-container { position: relative; width: 260px; height: 260px; margin: 20px auto; }
+        .timer-svg { transform: rotate(-90deg); width: 260px; height: 260px; }
+        .timer-svg circle { fill: none; stroke-width: 10; stroke-linecap: round; }
+        .bg-circle { stroke: rgba(127,127,127,0.1); }
+        .prog-circle { stroke: var(--accent); stroke-dasharray: 754; stroke-dashoffset: 754; transition: 1s linear; }
+        .inner-circle { stroke: var(--gold); stroke-width: 5; stroke-dasharray: 628; stroke-dashoffset: 628; transition: 1s linear; }
+
+        .timer-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; }
+        #rank-emoji { font-size: 3rem; display: block; margin-bottom: -5px; filter: drop-shadow(0 0 8px rgba(0,0,0,0.2)); }
+        #days { font-size: 4.5rem; font-weight: 800; margin: 0; line-height: 1; color: var(--text-dark); }
+
+        .card { background: var(--surface); padding: 20px; border-radius: 20px; border: 1px solid rgba(127,127,127,0.1); margin-bottom: 15px; box-shadow: var(--shadow); }
+        .btn { border: none; padding: 16px; border-radius: 16px; font-weight: 700; width: 100%; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.95rem; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-hero { background: white; color: var(--primary); margin-bottom: 15px; }
+        .btn-ghost { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); }
+        .btn-panic { background: var(--danger); color: white; margin-top: 10px; }
+        
+        .mood-strip { display: flex; justify-content: space-around; margin: 15px 0; background: rgba(127,127,127,0.05); padding: 15px; border-radius: 20px; }
+        .mood-btn { font-size: 1.6rem; cursor: pointer; border: none; background: none; transition: 0.2s; }
+        .trophy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .trophy { padding: 15px; border-radius: 18px; background: var(--bg); border: 1px solid rgba(127,127,127,0.1); opacity: 0.3; filter: grayscale(1); position: relative; text-align: left;}
+        .trophy.unlocked { opacity: 1; filter: grayscale(0); border-color: var(--gold); background: var(--surface); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .trophy i { position: absolute; right: 10px; bottom: 10px; font-style: normal; font-size: 1.4rem; }
+
+        #surf-circle { width: 100px; height: 100px; background: var(--accent); border-radius: 50%; margin: 30px auto; transition: transform linear; }
+        .inhale { transform: scale(1.5); transition-duration: 4s !important; }
+        .hold { transform: scale(1.5); transition-duration: 7s !important; }
+        .exhale { transform: scale(1); transition-duration: 8s !important; }
+
+        nav { 
+    position: absolute; 
+    bottom: 0; 
+    width: 100%; 
+    height: 80px; 
+    display: flex; 
+    background: var(--surface); 
+    border-top: 1px solid rgba(127,127,127,0.1); 
+    z-index: 100;
+    /* Keeps the nav bar fixed at the bottom of the app container */
+}
+
+.nav-item { 
+    flex: 1; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    font-size: 0.75rem; 
+    color: var(--text-muted); 
+    cursor: pointer;
+    /* Prevents layout shift on tap */
+    min-width: 0; 
+}
+
+.nav-item.active { 
+    color: var(--accent); 
+    /* Removed bolding to prevent horizontal shifting on narrow screens */
+}
+
+.nav-item span { 
+    font-size: 1.6rem; 
+    margin-bottom: 4px;
+    transition: filter 0.3s ease;
+    /* Standard shadow for all Android browsers */
+    -webkit-filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1));
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.1));
+}
+
+.nav-item.active span {
+    /* The Glow/Shine effect */
+    -webkit-filter: drop-shadow(0 0 8px var(--accent));
+    filter: drop-shadow(0 0 8px var(--accent));
+    animation: iconGlow 2s infinite alternate;
+}
+
+/* Smooth pulsing shine that won't lag on mobile */
+@keyframes iconGlow {
+    from { 
+        filter: drop-shadow(0 0 4px var(--accent)); 
+        -webkit-filter: drop-shadow(0 0 4px var(--accent));
+    }
+    to { 
+        filter: drop-shadow(0 0 12px var(--accent)); 
+        -webkit-filter: drop-shadow(0 0 12px var(--accent));
+    }
+}
+
+        #manual-entry { display: none; margin-top: 20px; animation: fadeIn 0.4s; }
+        input[type="number"], textarea { width: 100%; padding: 15px; border-radius: 12px; border: 2px solid rgba(127,127,127,0.2); background: var(--bg); color: var(--text-dark); font-size: 1rem; margin-bottom: 10px; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="confetti-box" style="position: absolute; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 5000;"></div>
+
+    <div id="start-screen">
+        <div class="hero-logo">ZenStreak</div>
+        <p class="hero-quote" id="hero-quote"></p>
+        <div style="width: 100%; max-width: 300px;">
+            <button class="btn btn-hero" onclick="handleStartType('new')">NEW CHALLENGE</button>
+            <button class="btn btn-ghost" onclick="handleStartType('resume')">CONTINUE STREAK</button>
+            <div id="manual-entry">
+                <input type="number" id="manual-days" placeholder="Days completed">
+                <button class="btn btn-primary" onclick="begin()">START NOW</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-home" class="view active">
+        <div style="text-align: center;">
+            <small id="rank-title" style="letter-spacing: 2px; color: var(--gold); font-weight: 800;">SEEDLING</small>
+            <div class="timer-container">
+                <svg class="timer-svg" viewBox="0 0 260 260">
+                    <circle class="bg-circle" cx="130" cy="130" r="120"></circle>
+                    <circle id="prog-circle" class="prog-circle" cx="130" cy="130" r="120"></circle>
+                    <circle id="day-circle" class="inner-circle" cx="130" cy="130" r="100"></circle>
+                </svg>
+                <div class="timer-text">
+                    <span id="rank-emoji">🌱</span>
+                    <h1 id="days">0</h1>
+                    <small style="opacity: 0.6; font-weight: 800; letter-spacing: 1px;">DAYS CLEAN</small>
+                    <div id="hms" style="color: var(--accent); font-weight: 800; font-family: monospace; margin-top: 5px; font-size: 1.1rem;">00:00:00</div>
+                </div>
+            </div>
+            <div class="card" style="background: rgba(45, 106, 79, 0.05); border:none;">
+                <p id="north-star" style="font-style: italic; color: var(--primary); margin:0; line-height: 1.5;"></p>
+            </div>
+            <button class="btn btn-panic" onclick="showModal('relapse')">RELAPSE</button>
+        </div>
+    </div>
+
+    <div id="view-stats" class="view">
+        <h3 style="margin-top:0">Growth Analytics</h3>
+        <div class="card" style="background: linear-gradient(135deg, var(--primary), #064e3b); color: white; border: none;">
+            <small style="opacity:0.8">Next Milestone</small>
+            <h2 id="focus-title" style="margin:5px 0;">Rank Up</h2>
+            <p id="next-milestone-text" style="margin:0; font-size:0.9rem;">---</p>
+        </div>
+        <h4>Daily Vibe</h4>
+        <div class="mood-strip">
+            <button class="mood-btn" onclick="saveMood('🔥')">🔥</button>
+            <button class="mood-btn" onclick="saveMood('😊')">😊</button>
+            <button class="mood-btn" onclick="saveMood('😐')">😐</button>
+            <button class="mood-btn" onclick="saveMood('😔')">😔</button>
+            <button class="mood-btn" onclick="saveMood('😫')">😫</button>
+        </div>
+        <div id="mood-history" style="display:flex; gap:10px; justify-content:center; margin-bottom:20px;"></div>
+        <h4>Past Streaks</h4>
+        <div id="history-list" style="font-size: 0.9rem; color: var(--text-muted);"></div>
+    </div>
+
+    <div id="view-trophies" class="view">
+        <h3 style="margin-top:0">Trophy Cabinet</h3>
+        <div class="trophy-grid" id="trophy-container"></div>
+    </div>
+
+    <div id="view-panic" class="view">
+        <h3 style="text-align: center; color: var(--danger);">Emergency Center</h3>
+        <div class="card" style="text-align: center;">
+            <p id="surf-text" style="font-weight:bold; height: 20px;">Ready?</p>
+            <div id="surf-circle"></div>
+            <button class="btn btn-primary" id="breath-btn" onclick="start478()">START 4-7-8 BREATH</button>
+        </div>
+        <div class="card">
+            <h4 style="margin-top:0">Quick Actions</h4>
+            <ul style="padding-left: 20px; font-size: 0.95rem; line-height: 2;">
+                <li>Cold shower (30 seconds)</li>
+                <li>Leave the room immediately</li>
+                <li>50 Jumping Jacks</li>
+                <li>Call a trusted friend</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="view-settings" class="view">
+        <h3>Settings</h3>
+        <button class="btn btn-primary" style="margin-bottom:12px" onclick="showModal('about')">About ZenStreak</button>
+        <button class="btn btn-ghost" style="color:var(--text-dark); border-color:var(--text-dark); margin-bottom:12px" onclick="toggleDarkMode()">Toggle Dark Mode</button>
+        <button class="btn btn-ghost" style="color:var(--text-dark); border-color:var(--text-dark); margin-bottom:12px" onclick="exportData()">Backup Data</button>
+        <button class="btn btn-panic" style="opacity:0.6" onclick="showModal('reset')">Factory Reset</button>
+    </div>
+
+    <nav>
+        <div class="nav-item active" onclick="tab('home', this)"><span>🏠</span>Home</div>
+        <div class="nav-item" onclick="tab('stats', this)"><span>📊</span>Stats</div>
+        <div class="nav-item" onclick="tab('trophies', this)"><span>🏆</span>Awards</div>
+        <div class="nav-item" onclick="tab('panic', this)"><span>🆘</span>Panic</div>
+        <div class="nav-item" onclick="tab('settings', this)"><span>⚙️</span>Settings</div>
+    </nav>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+    <div class="modal" id="modal-content"></div>
+</div>
+
+<script>
+const MILESTONES = [
+    {d: 0, t: "Noobie", e: "🌱"}, {d: 3, t: "Beginner", e: "🔥"},
+    {d: 7, t: "Apprentice", e: "🛡️"}, {d: 14, t: "Warrior", e: "⚔️"},
+    {d: 30, t: "Elite", e: "💎"}, {d: 60, t: "Guardian", e: "🦅"},
+    {d: 90, t: "Master", e: "👑"}, {d: 180, t: "Zen Sage", e: "🧘"},
+    {d: 240, t: "Titan", e: "🌋"}, {d: 365, t: "Ascended", e: "🌌"}
+];
+
+const QUOTES = [
+    "Urges are temporary. Pride lasts longer.",
+    "Every urge defeated makes you stronger than yesterday.",
+    "You are not quitting pleasure, you are reclaiming control.",
+    "Discipline today builds freedom tomorrow.",
+    "Urges test you, streaks define you.",
+    "Each clean day is a vote for your better self.",
+    "Relapse is easy. Mastery is rare.",
+    "Your mind grows sharper every time you say no.",
+    "You don’t need it. You never did.",
+    "Short pleasure steals long-term power.",
+    "Control the urge, or the urge controls you.",
+    "The strongest men master their impulses.",
+    "Your future confidence is built right now.",
+    "Every urge resisted is a silent victory.",
+    "You are training your willpower like a muscle.",
+    "Temporary discomfort creates permanent strength.",
+    "Freedom begins when the urge ends.",
+    "You are becoming harder to break.",
+    "One clean decision can change your entire streak.",
+    "Discipline turns chaos into clarity.",
+    "Urges rise, legends remain steady.",
+    "This moment is where streaks are forged.",
+    "Say no now, thank yourself later.",
+    "You are not weak — you are in training.",
+    "Self-respect grows with every resisted urge.",
+    "Master the moment, master the day.",
+    "Relapse feeds regret. Discipline feeds confidence.",
+    "The urge is loud, but your will is louder.",
+    "Each clean night strengthens your mind.",
+    "You are building the man you admire."
+];
+
+let state = {
+    start: localStorage.getItem('zs_start'),
+    history: JSON.parse(localStorage.getItem('zs_history') || '[]'),
+    lastRank: parseInt(localStorage.getItem('zs_last_rank') || '0')
+};
+
+function launchConfetti() {
+    const box = document.getElementById('confetti-box');
+    const emoji = document.getElementById('rank-emoji');
+    emoji.classList.add('celebrate-emoji');
+    setTimeout(() => emoji.classList.remove('celebrate-emoji'), 3000);
+    for(let i=0; i<60; i++) {
+        const c = document.createElement('div');
+        c.className = 'confetti';
+        c.style.left = Math.random() * 100 + '%';
+        c.style.background = ['#fbbf24', '#2d6a4f', '#4ade80', '#ffffff', '#ef4444'][Math.floor(Math.random()*5)];
+        box.appendChild(c);
+        c.animate([
+            { transform: 'translateY(-10px) rotate(0deg)', opacity: 1 },
+            { transform: `translateY(100vh) translateX(${Math.random()*100-50}px) rotate(${Math.random()*720}deg)`, opacity: 0 }
+        ], { duration: 2000 + Math.random()*2000, easing: 'ease-out' }).onfinish = () => c.remove();
+    }
+}
+
+function handleStartType(type) {
+    if(type === 'new') { document.getElementById('manual-days').value = 0; begin(); } 
+    else { document.getElementById('manual-entry').style.display = 'block'; }
+}
+
+function begin() {
+    const manual = parseInt(document.getElementById('manual-days').value) || 0;
+    state.start = Date.now() - (manual * 86400000);
+    localStorage.setItem('zs_start', state.start);
+    document.getElementById('start-screen').style.display = 'none';
+    initTrophies();
+    update();
+    setInterval(update, 1000);
+}
+
+function update() {
+    if(!state.start) return;
+    const diff = Date.now() - state.start;
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+
+    document.getElementById('days').innerText = d;
+    document.getElementById('hms').innerText = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    const quoteIndex = d % QUOTES.length;
+    document.getElementById('north-star').innerText = `"${QUOTES[quoteIndex]}"`;
+
+    let next = MILESTONES.find(mil => mil.d > d) || MILESTONES[MILESTONES.length-1];
+    let prev = [...MILESTONES].reverse().find(mil => mil.d <= d) || {d:0, e:"🌱", t:"Seedling"};
+    
+    // Auto-trigger confetti on rank up
+    if (d > state.lastRank && MILESTONES.some(m => m.d === d)) {
+        launchConfetti();
+        state.lastRank = d;
+        localStorage.setItem('zs_last_rank', d);
+    }
+
+    let rankProgress = d >= 365 ? 100 : ((d - prev.d) / (next.d - prev.d)) * 100;
+    document.getElementById('prog-circle').style.strokeDashoffset = 754 - (754 * rankProgress / 100);
+    const dayPercent = ((h * 3600 + m * 60 + s) / 86400) * 100;
+    document.getElementById('day-circle').style.strokeDashoffset = 628 - (628 * dayPercent / 100);
+
+    document.getElementById('rank-emoji').innerText = prev.e;
+    document.getElementById('rank-title').innerText = prev.t.toUpperCase();
+    document.getElementById('focus-title').innerText = next.t;
+    document.getElementById('next-milestone-text').innerText = `${next.d - d} days until next rank`;
+
+    MILESTONES.forEach(m => { if(d >= m.d) document.getElementById('trophy-'+m.d)?.classList.add('unlocked'); });
+}
+
+function initTrophies() {
+    const container = document.getElementById('trophy-container');
+    container.innerHTML = MILESTONES.map(m => `
+        <div class="trophy" id="trophy-${m.d}">
+            <b style="font-size:0.8rem">Day ${m.d}</b><br>
+            <small style="font-size:0.7rem">${m.t}</small>
+            <i>${m.e}</i>
+        </div>`).join('');
+}
+
+function showModal(type) {
+    const overlay = document.getElementById('modal-overlay');
+    const content = document.getElementById('modal-content');
+    overlay.style.display = 'flex';
+    setTimeout(() => content.parentElement.classList.add('active'), 10);
+    if(type === 'about') {
+        content.innerHTML = `<h2>ZenStreak Pro</h2><p>Your journey is stored locally. No cloud, no tracking.</p><button class="btn btn-primary" onclick="closeModal()">CLOSE</button>`;
+    } else if(type === 'relapse') {
+        content.innerHTML = `<h2>Honesty Check</h2><p>Ready to restart the clock?</p><textarea id="relapse-note" placeholder="Optional: Why?"></textarea><button class="btn btn-panic" onclick="doRelapse()">CONFIRM RESET</button><button class="btn" style="margin-top:10px" onclick="closeModal()">NEVERMIND</button>`;
+    } else if(type === 'reset') {
+        content.innerHTML = `<h2 style="color:var(--danger)">Wipe Everything?</h2><p>This cannot be undone.</p><button class="btn btn-panic" onclick="localStorage.clear(); location.reload();">YES, ERASE ALL</button><button class="btn" style="margin-top:10px" onclick="closeModal()">CANCEL</button>`;
+    }
+}
+
+function doRelapse() {
+    const note = document.getElementById('relapse-note').value || "Self-reset";
+    const duration = Math.floor((Date.now() - state.start) / 86400000);
+    state.history.push({ date: new Date().toLocaleDateString(), days: duration, note: note });
+    localStorage.setItem('zs_history', JSON.stringify(state.history.slice(-10)));
+    state.start = Date.now();
+    state.lastRank = 0;
+    localStorage.setItem('zs_start', state.start);
+    localStorage.setItem('zs_last_rank', 0);
+    closeModal();
+    update();
+}
+
+function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('active');
+    document.getElementById('modal-overlay').style.display = 'none';
+}
+
+function start478() {
+    const circle = document.getElementById('surf-circle');
+    const text = document.getElementById('surf-text');
+    const btn = document.getElementById('breath-btn');
+    btn.disabled = true;
+    text.innerText = "Inhale (4s)";
+    circle.className = 'inhale';
+    setTimeout(() => {
+        text.innerText = "Hold (7s)";
+        circle.className = 'hold';
+        setTimeout(() => {
+            text.innerText = "Exhale (8s)";
+            circle.className = 'exhale';
+            setTimeout(() => { text.innerText = "Ready?"; btn.disabled = false; }, 8000);
+        }, 7000);
+    }, 4000);
+}
+
+function saveMood(emoji) {
+    const logs = JSON.parse(localStorage.getItem('zs_moods') || '[]');
+    logs.push({e: emoji, d: new Date().toLocaleDateString('en-US', {weekday: 'short'})});
+    localStorage.setItem('zs_moods', JSON.stringify(logs.slice(-5)));
+    displayMoods();
+}
+
+function displayMoods() {
+    const logs = JSON.parse(localStorage.getItem('zs_moods') || '[]');
+    document.getElementById('mood-history').innerHTML = logs.map(m => `
+        <div style="text-align:center"><span style="font-size:1.2rem">${m.e}</span><br><small style="font-size:0.6rem">${m.d}</small></div>`).join('');
+}
+
+function tab(name, el) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('view-'+name).classList.add('active');
+    el.classList.add('active');
+    if(name === 'stats') {
+        document.getElementById('history-list').innerHTML = state.history.map(h => `<div style="padding:10px 0; border-bottom:1px solid rgba(0,0,0,0.05)"><b>${h.date}</b>: ${h.days} days streak</div>`).reverse().join('');
+        displayMoods();
+    }
+}
+
+function toggleDarkMode() { 
+    document.body.classList.toggle('dark-mode'); 
+    localStorage.setItem('zs_dark', document.body.classList.contains('dark-mode'));
+}
+function pad(n) { return n < 10 ? '0'+n : n; }
+function exportData() {
+    const blob = new Blob([JSON.stringify(localStorage)], {type: 'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'zenstreak_backup.json';
+    a.click();
+}
+
+if(localStorage.getItem('zs_dark') === 'true') document.body.classList.add('dark-mode');
+document.getElementById('hero-quote').innerText = QUOTES[0];
+if(state.start) { document.getElementById('start-screen').style.display = 'none'; begin(); }
+</script>
+</body>
+</html>
